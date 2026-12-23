@@ -1,4 +1,4 @@
-const CACHE_NAME = 'ping-v36';
+const CACHE_NAME = 'ping-v37';
 const ASSETS = [
   './',
   './index.html',

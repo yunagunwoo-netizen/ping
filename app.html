@@ -291,6 +291,22 @@ input,textarea{font-family:inherit;border:none;outline:none}
 .streak-card .streak-num{font-size:48px;font-weight:900;line-height:1}
 .streak-card .streak-label{font-size:13px;opacity:.75;margin-top:4px}
 .streak-card .streak-best{margin-top:12px;font-size:12px;opacity:.7}
+.setting-item .setting-action:disabled{background:var(--gray100);color:var(--gray500)}
+.family-login-line{font-size:12px;color:var(--gray500);padding:0 4px;min-height:16px}
+.lock-overlay{display:none;position:fixed;inset:0;z-index:450;background:rgba(45,32,23,.55);align-items:center;justify-content:center;padding:24px}
+.lock-overlay.show{display:flex}
+.lock-box{background:#fff;border-radius:20px;padding:24px 20px 18px;width:100%;max-width:340px;text-align:center;box-shadow:0 12px 32px rgba(0,0,0,.25)}
+.lock-box img{width:92px;height:92px;object-fit:contain}
+.lock-box h3{font-size:19px;margin:8px 0 6px}
+.lock-box p{font-size:14px;line-height:1.55;color:var(--gray500);word-break:keep-all}
+.lock-field{display:flex;align-items:center;margin-top:16px;border:2px solid var(--gray200);border-radius:12px;background:var(--cream)}
+.lock-field:focus-within{border-color:var(--orange)}
+.lock-field input{flex:1;min-width:0;padding:13px 12px;font-size:16px;background:none}
+.lock-field button{padding:13px 12px;font-size:13px;font-weight:700;color:var(--gray500)}
+.lock-err{min-height:20px;margin-top:8px;font-size:13px;font-weight:600;color:#C62828}
+.lock-ok{width:100%;margin-top:6px;padding:14px;border-radius:12px;background:var(--orange-deep);color:#fff;font-size:16px;font-weight:700}
+.lock-ok:disabled{opacity:.6}
+.lock-later{width:100%;padding:12px;margin-top:4px;font-size:14px;color:var(--gray500)}
 .reset-btn{width:100%;padding:14px;background:#fff;border:2px solid #F44;color:#F44;border-radius:var(--radius-sm);font-size:14px;font-weight:700;margin-top:20px}
 
 /* ========== TOAST ========== */
@@ -767,6 +783,11 @@ input,textarea{font-family:inherit;border:none;outline:none}
         <label>푸시 알림</label>
         <button class="setting-action" type="button" onclick="enablePushNotifications()">알림 켜기</button>
       </div>
+      <div class="setting-item">
+        <label>가족 암호</label>
+        <button class="setting-action" id="familyCodeBtn" type="button" onclick="openFamilyLock()">암호 넣기</button>
+      </div>
+      <div class="family-login-line" id="familyLoginLine"></div>
     </div>
     <div class="nav-bar">
       <button class="nav-item" onclick="showScreen('feed')">
@@ -1027,6 +1048,23 @@ input,textarea{font-family:inherit;border:none;outline:none}
     <span>핑 전송 중...</span>
   </div>
 
+  <!-- 가족 암호 -->
+  <div class="lock-overlay" id="familyLockOverlay" role="dialog" aria-modal="true" aria-labelledby="familyLockTitle">
+    <form class="lock-box" onsubmit="event.preventDefault();submitFamilyCode()">
+      <img src="./dubi-safe.png" alt="" onerror="this.style.display='none'">
+      <h3 id="familyLockTitle">가족 암호를 넣어주세요</h3>
+      <p id="familyLockMsg"></p>
+      <input type="text" name="username" autocomplete="username" value="family-app@www.ping.ai.kr" readonly hidden>
+      <div class="lock-field">
+        <input type="password" id="familyCodeInput" aria-label="가족 암호" autocomplete="current-password" autocapitalize="off" autocorrect="off" spellcheck="false">
+        <button type="button" id="familyCodeEye" onclick="toggleFamilyCode()">보기</button>
+      </div>
+      <div class="lock-err" id="familyLockErr" role="alert"></div>
+      <button class="lock-ok" id="familyLockOk" type="submit">확인</button>
+      <button class="lock-later" id="familyLockLater" type="button" onclick="closeFamilyLock()">나중에</button>
+    </form>
+  </div>
+
   <!-- TOAST -->
   <div class="toast" id="toast"></div>
 
@@ -1083,15 +1121,15 @@ input,textarea{font-family:inherit;border:none;outline:none}
     <div class="dlg-btns"><button class="dlg-cancel" onclick="closeBonusEdit()">취소</button><button class="dlg-ok" onclick="saveBonusEdit()">저장</button></div>
   </div>
 </div>
-<div id="verStamp" style="position:fixed;top:3px;right:4px;font-size:9px;color:rgba(0,0,0,.28);z-index:300;pointer-events:none;font-weight:700">v36</div>
+<div id="verStamp" style="position:fixed;top:3px;right:4px;font-size:9px;color:rgba(0,0,0,.28);z-index:300;pointer-events:none;font-weight:700">v37</div>
 <canvas id="captureCanvas" style="display:none"></canvas>
 
 <script type="module">
 // ========== FIREBASE SETUP ==========
 import { initializeApp } from 'https://www.gstatic.com/firebasejs/11.1.0/firebase-app.js';
-import { getFirestore, doc, setDoc, getDoc, getDocs, deleteDoc, collection, query, where, onSnapshot, documentId, arrayUnion, runTransaction } from 'https://www.gstatic.com/firebasejs/11.1.0/firebase-firestore.js';
+import { getFirestore, doc, setDoc, getDoc, getDocFromServer, getDocs, deleteDoc, collection, query, where, onSnapshot, documentId, arrayUnion, runTransaction } from 'https://www.gstatic.com/firebasejs/11.1.0/firebase-firestore.js';
 import { getStorage, ref as storageRef, uploadBytes, getDownloadURL } from 'https://www.gstatic.com/firebasejs/11.1.0/firebase-storage.js';
-import { getAuth, signInAnonymously } from 'https://www.gstatic.com/firebasejs/11.1.0/firebase-auth.js';
+import { getAuth, signInAnonymously, signInWithEmailAndPassword, onAuthStateChanged } from 'https://www.gstatic.com/firebasejs/11.1.0/firebase-auth.js';
 import { getMessaging, getToken, onMessage } from 'https://www.gstatic.com/firebasejs/11.1.0/firebase-messaging.js';
 import { getFunctions, httpsCallable } from 'https://www.gstatic.com/firebasejs/11.1.0/firebase-functions.js';
 
@@ -1109,6 +1147,153 @@ const firebaseConfig = {
 const FCM_VAPID_KEY = "BCgnrgbnGqkRgx00n2oMw10kA617cNSzJHQh6j_7HC9fQJX4OzlUPwv51_xdBRdKeI898AzNvbpWsY80jzYNEkw";
 
 let db, storage, auth, messaging, fns, firebaseReady = false;
+
+// ========== 가족 암호 ==========
+// 가족 전용 계정 하나를 네 휴대폰이 함께 쓴다. 아래 주소는 실제 메일함이 없는 로그인 이름이고, 암호는 코드에 두지 않는다.
+const FAMILY_LOGIN_ID = 'family-app@www.ping.ai.kr';
+let familySignedIn = false; // 이 휴대폰이 가족 계정으로 로그인됐는지
+let accessDenied = false;   // 서버가 「가족이 아님」으로 막았는지
+let familyCodeBusy = false;
+let authStarting = Promise.resolve(); // 처음 로그인이 끝났는지. 늦게 끝난 익명 로그인이 가족 로그인을 덮지 않게 기다린다.
+
+async function startAuth(){
+  await auth.authStateReady();
+  // 저장된 가족 로그인이 있으면 그대로 쓴다. signInAnonymously 를 먼저 부르면 가족 로그인이 지워진다.
+  if (!auth.currentUser){
+    try { await signInAnonymously(auth); }
+    catch(e){
+      if (e && ['auth/admin-restricted-operation', 'auth/operation-not-allowed'].includes(e.code)){
+        accessDenied = true;
+        showFamilyLock();
+        return;
+      }
+      throw e;
+    }
+  }
+  await afterSignIn();
+}
+async function afterSignIn(){
+  familySignedIn = !!auth.currentUser && !auth.currentUser.isAnonymous;
+  firebaseReady = true;
+  // 로그인 완료 시점이 화면 진입보다 늦을 수 있으므로 데이터 다시 로드
+  if (currentMember){
+    await loadTodayPings();
+    renderFeed();
+    startListening();
+  }
+  afterMemberKnown();
+}
+// 로그인과 구성원 확인은 어느 쪽이 먼저 끝날지 모른다. 양쪽 끝에서 불러 둘 다 준비됐을 때 이어 간다.
+function afterMemberKnown(){
+  if (!currentMember || (!firebaseReady && !accessDenied)) return;
+  registerPush();
+  if (familySignedIn) markFamilyLogin();
+  else maybeAskFamilyCode();
+}
+// 서버가 막은 오류면 true. 가족 암호 창을 띄운다.
+function noteAccessError(e){
+  const code = e && e.code;
+  if (!['permission-denied', 'unauthenticated', 'storage/unauthorized', 'storage/unauthenticated'].includes(code)) return false;
+  if (familySignedIn){ showToast('가족 기록을 열 수 없어요. 아빠에게 알려주세요'); return true; }
+  accessDenied = true;
+  showFamilyLock();
+  return true;
+}
+// 이미 막힌 것을 알 때: 이 휴대폰에만 저장되는 일을 막고 암호부터 받는다.
+function blockedByLock(){
+  if (familySignedIn || !accessDenied) return false;
+  showFamilyLock();
+  return true;
+}
+// 사진을 보내기 직전 확인. 인터넷이 없거나 느리면 지금까지처럼 통과시킨다.
+async function ensureFamilyAccess(){
+  if (familySignedIn) return true;
+  if (!accessDenied && firebaseReady){
+    try {
+      await Promise.race([
+        // 실시간으로 듣는 문서는 규칙이 바뀌어도 예전 답이 올 수 있어, 듣지 않는 자리로 확인한다.
+        getDocFromServer(doc(db, 'familyLogin', '_check')),
+        new Promise(resolve => setTimeout(resolve, 4000))
+      ]);
+    } catch(e){ noteAccessError(e); }
+  }
+  return !blockedByLock();
+}
+function maybeAskFamilyCode(){
+  if (familySignedIn || !currentMember) return;
+  if (accessDenied){ showFamilyLock(); return; }
+  if (loadLocal('familyCodeAskedOn', '') === getToday()) return; // 잠그기 전에는 하루 한 번만
+  saveLocal('familyCodeAskedOn', getToday());
+  setTimeout(() => { if (!familySignedIn) showFamilyLock(); }, 1500);
+}
+function showFamilyLock(){
+  const ov = document.getElementById('familyLockOverlay');
+  if (!ov || ov.classList.contains('show')) return;
+  document.getElementById('familyLockMsg').textContent = accessDenied
+    ? '가족 사진은 이제 가족만 볼 수 있어요. 이 휴대폰에서 한 번만 넣으면 돼요.'
+    : '우리 가족 사진을 지키려고 해요. 이 휴대폰에서 한 번만 넣으면 돼요.';
+  document.getElementById('familyLockLater').style.display = accessDenied ? 'none' : '';
+  document.getElementById('familyLockErr').textContent = '';
+  ov.classList.add('show');
+}
+window.openFamilyLock = showFamilyLock;
+window.closeFamilyLock = function(){ document.getElementById('familyLockOverlay').classList.remove('show'); };
+window.toggleFamilyCode = function(){
+  const inp = document.getElementById('familyCodeInput');
+  const hidden = inp.type === 'password';
+  inp.type = hidden ? 'text' : 'password';
+  document.getElementById('familyCodeEye').textContent = hidden ? '가리기' : '보기';
+};
+window.submitFamilyCode = async function(){
+  if (familyCodeBusy) return;
+  const inp = document.getElementById('familyCodeInput');
+  const err = document.getElementById('familyLockErr');
+  const btn = document.getElementById('familyLockOk');
+  const code = inp.value.trim();
+  if (!code){ err.textContent = '가족 암호를 넣어주세요'; return; }
+  if (!auth){ err.textContent = '인터넷 연결을 확인하고 앱을 다시 열어주세요'; return; }
+  familyCodeBusy = true; btn.disabled = true; btn.textContent = '확인 중...'; err.textContent = '';
+  try {
+    await authStarting.catch(() => {});
+    await signInWithEmailAndPassword(auth, FAMILY_LOGIN_ID, code);
+    inp.value = '';
+    accessDenied = false;
+    stopListening();
+    pushRegistered = false; // 막혀 있던 알림 주소 저장을 다시 한다
+    window.closeFamilyLock();
+    await afterSignIn();
+    if (currentScreen === 'mypage') renderFamilyLoginStatus();
+    if (!accessDenied) showToast('가족 확인 완료! 🐾');
+  } catch(e){
+    const c = (e && e.code) || '';
+    err.textContent = c === 'auth/too-many-requests' ? '여러 번 틀렸어요. 조금 뒤에 다시 해주세요'
+      : c === 'auth/network-request-failed' ? '인터넷 연결을 확인해주세요'
+      : ['auth/invalid-credential', 'auth/wrong-password', 'auth/user-not-found', 'auth/invalid-login-credentials'].includes(c) ? '암호가 달라요. 아빠에게 물어봐요'
+      : '지금은 확인할 수 없어요. 잠시 뒤 다시 해주세요';
+    console.warn('가족 암호 확인 실패', c);
+  } finally {
+    familyCodeBusy = false; btn.disabled = false; btn.textContent = '확인';
+  }
+};
+// 누가 암호를 넣었는지 이름과 시각만 남긴다. 네 명이 끝난 뒤 규칙을 잠근다.
+async function markFamilyLogin(){
+  if (!familySignedIn || !currentMember) return;
+  try { await setDoc(doc(db, 'familyLogin', currentMember), { member: currentMember, at: new Date().toISOString() }); }
+  catch(e){ console.warn('가족 확인 표시 실패', e); }
+}
+async function renderFamilyLoginStatus(){
+  const btn = document.getElementById('familyCodeBtn'), line = document.getElementById('familyLoginLine');
+  btn.textContent = familySignedIn ? '확인됨 ✓' : '암호 넣기';
+  btn.disabled = familySignedIn;
+  line.textContent = '';
+  if (!familySignedIn || !firebaseReady) return;
+  try {
+    const snap = await getDocs(collection(db, 'familyLogin'));
+    const done = new Set(snap.docs.map(d => d.id));
+    line.textContent = MEMBERS.map(m => `${m.id} ${done.has(m.id) ? '✓' : '아직'}`).join(' · ');
+  } catch(e){ console.warn('가족 확인 목록 실패', e); }
+}
+
 try {
   const app = initializeApp(firebaseConfig);
   db = getFirestore(app);
@@ -1116,19 +1301,17 @@ try {
   fns = getFunctions(app, 'asia-northeast3'); // 사진 AI 검증 함수 리전
   if (firebaseConfig.apiKey !== "YOUR_API_KEY") {
     auth = getAuth(app);
-    // 익명 로그인 — 보안 규칙(인증된 사용자만)을 통과하기 위해 필요
     try { messaging = getMessaging(app); } catch(e) { console.warn('FCM 미지원 브라우저', e); }
-    signInAnonymously(auth).then(async () => {
-      firebaseReady = true;
-      console.log('Firebase 익명 로그인 성공');
-      // 로그인 완료 시점이 화면 진입보다 늦을 수 있으므로 데이터 다시 로드
-      if (currentMember) {
-        await loadTodayPings();
-        renderFeed();
-        startListening();
-      }
-      registerPush();
-    }).catch(e => console.warn('익명 로그인 실패 — 로컬 모드로 실행합니다.', e));
+    authStarting = startAuth();
+    authStarting.catch(e => console.warn('로그인 실패 — 로컬 모드로 실행합니다.', e));
+    // 암호를 바꾸면 예전 로그인이 끊긴다. 그때 다시 확인한다.
+    onAuthStateChanged(auth, (user) => {
+      if (user || !familySignedIn) return;
+      familySignedIn = false;
+      stopListening();
+      authStarting = startAuth();
+      authStarting.catch(e => console.warn('다시 로그인 실패', e));
+    });
   }
 } catch(e) {
   console.warn('Firebase 초기화 실패 — 로컬 모드로 실행합니다.', e);
@@ -1163,7 +1346,7 @@ async function registerPush(){
       pushRegistered = true;
       console.log('FCM 토큰 등록 완료');
     }
-  } catch(e){ console.warn('FCM 등록 실패', e); }
+  } catch(e){ console.warn('FCM 등록 실패', e); noteAccessError(e); }
 }
 
 // 알림 권한은 사용자가 설정에서 직접 누를 때만 요청한다.
@@ -1273,7 +1456,7 @@ function showScreen(id) {
 
 // ===== 폰(안드로이드) 뒤로가기 버튼 처리 =====
 // 우선순위: 열린 모달 닫기 → 하위 화면이면 피드로 → 피드에서 한 번 더 누르면 종료
-const OVERLAY_IDS = ['dlgOverlay','commentsOverlay','reactionOverlay','familyPhotoOverlay','cardUnlockOverlay','catchupPickerOverlay','dubiDexOverlay','treatModal','rewardModal','dayOverlay','installGuide','coachOverlay','bonusEditOverlay'];
+const OVERLAY_IDS = ['familyLockOverlay','dlgOverlay','commentsOverlay','reactionOverlay','familyPhotoOverlay','cardUnlockOverlay','catchupPickerOverlay','dubiDexOverlay','treatModal','rewardModal','dayOverlay','installGuide','coachOverlay','bonusEditOverlay'];
 function _openOverlay(){
   for (const oid of OVERLAY_IDS){ const el = document.getElementById(oid); if (el && el.classList.contains('show')) return el; }
   const hm = document.getElementById('headerMenu'); if (hm && hm.classList.contains('show')) return hm;
@@ -1344,6 +1527,7 @@ window.selectMember = function(id) {
   showScreen('feed');
   startListening();
   scheduleSurvivalTimer();
+  afterMemberKnown();
 };
 
 // ========== FIREBASE / LOCAL DATA ==========
@@ -1356,7 +1540,7 @@ async function loadTodayPings() {
         const snap = await getDoc(doc(db, 'pings', docId));
         if (snap.exists()) todayPings[m.id] = snap.data();
       }
-    } catch(e) { console.warn('Firestore 읽기 실패', e); }
+    } catch(e) { console.warn('Firestore 읽기 실패', e); noteAccessError(e); }
   }
   // Merge local data
   const localPings = loadLocal(`pings_${today}`, {});
@@ -1366,6 +1550,12 @@ async function loadTodayPings() {
 }
 
 let listening = false;
+let listenerStops = [];
+function stopListening() {
+  listenerStops.forEach(stop => { try { stop(); } catch(e) {} });
+  listenerStops = [];
+  listening = false;
+}
 function startListening() {
   if (!firebaseReady || listening) return;
   listening = true;
@@ -1374,12 +1564,12 @@ function startListening() {
     // Listen for changes to today's pings
     for (const m of MEMBERS) {
       const docId = `${today}_${m.id}`;
-      onSnapshot(doc(db, 'pings', docId), (snap) => {
+      listenerStops.push(onSnapshot(doc(db, 'pings', docId), (snap) => {
         if (snap.exists()) {
           todayPings[m.id] = snap.data();
           renderFeed();
         }
-      });
+      }, (e) => { console.warn('Firestore listener 끊김', e); listening = false; noteAccessError(e); }));
     }
   } catch(e) { console.warn('Firestore listener 실패', e); }
 }
@@ -1438,7 +1628,16 @@ async function savePing(memberId, photoDataURL, comment, withDubi, familyGatheri
       await setDoc(doc(db, 'pings', docId), pingData);
       localPings[memberId] = pingData;
       saveLocal(`pings_${today}`, localPings);
-    } catch(e) { console.warn('Firebase 저장 실패 — 로컬에 저장됨', e); }
+    } catch(e) {
+      console.warn('Firebase 저장 실패 — 로컬에 저장됨', e);
+      if (noteAccessError(e)) {
+        // 가족이 아니라고 막힌 경우에는 보낸 것처럼 두지 않는다. 찍은 사진을 둔 채 다시 보내게 한다.
+        delete todayPings[memberId];
+        delete localPings[memberId];
+        saveLocal(`pings_${today}`, localPings);
+        throw e;
+      }
+    }
   }
   // 서버 푸시용 가족 총점·미용주기 상태 갱신 (백그라운드)
   pushCoachStateNow();
@@ -1471,6 +1670,7 @@ async function uploadPhotoVariants(date, memberId, previewBlob, masterBlob, meta
 }
 
 async function saveReaction(targetMember, emoji) {
+  if (!(await ensureFamilyAccess())) return;
   const today = getToday();
   if (!todayPings[targetMember]) return;
 
@@ -1490,7 +1690,7 @@ async function saveReaction(targetMember, emoji) {
       await setDoc(doc(db, 'pings', docId), {
         reactions: { [currentMember]: emoji }
       }, { merge: true });
-    } catch(e) { console.warn('리액션 저장 실패', e); }
+    } catch(e) { console.warn('리액션 저장 실패', e); noteAccessError(e); }
   }
 }
 
@@ -1533,6 +1733,7 @@ window.addComment = async function(){
   const input = document.getElementById('commentText');
   const text = (input.value || '').trim().slice(0, 20);
   if (!text || !commentTarget) return;
+  if (!(await ensureFamilyAccess())) return;
   const date = commentDate || getToday();
   const p = resolvePing(date, commentTarget); if (!p) return;
   const c = { by: currentMember, text, at: new Date().toISOString() };
@@ -1548,7 +1749,7 @@ window.addComment = async function(){
   // Firebase 저장 (누적)
   if (firebaseReady){
     try { await setDoc(doc(db, 'pings', `${date}_${commentTarget}`), { comments: arrayUnion(c) }, { merge: true }); }
-    catch(e){ console.warn('댓글 저장 실패', e); }
+    catch(e){ console.warn('댓글 저장 실패', e); noteAccessError(e); }
   }
   input.value = '';
   renderComments();
@@ -1791,6 +1992,7 @@ function renderMyPage() {
 
   const settings = loadLocal('settings', {});
   if (settings.alarmTime) document.getElementById('alarmTime').value = settings.alarmTime;
+  renderFamilyLoginStatus();
 
   // 이번 시즌 내가 모은 점수 (등수 없이 — 뚜비를 위해 함께!)
   computeSeasonScores().then(scores => {
@@ -2238,6 +2440,7 @@ async function showIOSCameraPermissionGuide() {
 }
 
 window.openCamera = async function() {
+  if (blockedByLock()) return;
   if (todayPings[currentMember] && !editMode) {
     showToast('오늘은 이미 핑을 보냈어요!');
     return;
@@ -2302,6 +2505,8 @@ window.closeCamera = function() {
 // iOS가 잠금/백그라운드 복귀 때 죽은 스트림을 되살리며 권한을 다시 묻지 않도록,
 // 열린 카메라는 즉시 종료하고 다음 촬영은 사용자가 다시 눌러 시작하게 한다.
 function closeCameraForBackground() {
+  // 암호를 확인하러 다른 앱에 다녀오는 동안 찍은 사진을 지우지 않는다. 카메라만 끈다.
+  if (currentScreen === 'preview' && document.getElementById('familyLockOverlay').classList.contains('show')) { stopCameraStream(); return; }
   if (!currentStream) return;
   const inCameraFlow = currentScreen === 'camera' || currentScreen === 'preview';
   editMode = false;
@@ -2581,6 +2786,8 @@ window.submitPing = async function() {
   }
   const comment = document.getElementById('commentInput').value.trim();
   showLoading(true);
+  // 막힌 상태에서 보내면 사진이 이 휴대폰에만 남는다. 찍은 사진은 그대로 두고 암호부터 받는다.
+  if (!(await ensureFamilyAccess())) { showLoading(false); return; }
 
   // 사진 교체 모드: 점수·리액션·댓글·시간은 그대로 두고 사진+설명만 갱신
   if (editMode) {
@@ -2694,7 +2901,7 @@ async function updateMyPhoto(comment) {
         photoPrintFormat: p.photoPrintFormat,
         photoPrintCrop: p.photoPrintCrop
       }, { merge: true });
-    } catch(e) { console.warn('사진 교체 저장 실패', e); }
+    } catch(e) { console.warn('사진 교체 저장 실패', e); if (noteAccessError(e)) throw e; }
   }
   todayPings[currentMember] = p;
   if (typeof albumCache !== 'undefined' && albumCache && albumCache[today] && albumCache[today][currentMember]) {
@@ -2743,6 +2950,7 @@ const POKE_DAILY_LIMIT = 3; // 보낸 사람 기준 하루 찌르기 제한
 window.pokeMember = async function(targetId) {
   if (Date.now() - (_lastPoke[targetId] || 0) < 5000) return; // 5초 디바운스
   if (!currentMember) return;
+  if (!(await ensureFamilyAccess())) return;
   const m = getMember(targetId);
   // 하루 3회 제한(보낸 사람 기준) — Firestore 트랜잭션으로 기기 간 공유·지속
   if (firebaseReady) {
@@ -2762,7 +2970,7 @@ window.pokeMember = async function(targetId) {
       await setDoc(doc(db, 'pokes', `${Date.now()}_${currentMember}_${targetId}`), {
         from: currentMember, target: targetId, createdAt: new Date().toISOString()
       });
-    } catch(e){ console.warn('찌르기 실패', e); }
+    } catch(e){ console.warn('찌르기 실패', e); noteAccessError(e); }
   } else {
     _lastPoke[targetId] = Date.now();
     showToast(`${m.id}에게 찌르기 전송! 👈`);
@@ -3261,7 +3469,7 @@ async function loadMonth(y, m){
         lp[member] = docu.data();
         saveLocal(`pings_${date}`, lp);
       });
-    } catch(e){ console.warn('캘린더 월 조회 실패', e); }
+    } catch(e){ console.warn('캘린더 월 조회 실패', e); noteAccessError(e); }
   }
   return data;
 }
@@ -3362,11 +3570,12 @@ window.closeDayDetail = function(e, force){
 // 내 사진 삭제 (본인 것만)
 window.deletePhoto = async function(date, member){
   if (member !== currentMember) return;
+  if (!(await ensureFamilyAccess())) return;
   if (!(await uiDialog({ message: '이 사진을 삭제할까요?\n삭제하면 되돌릴 수 없어요.', okText: '삭제' }))) return;
   const lp = loadLocal(`pings_${date}`, {}); delete lp[member]; saveLocal(`pings_${date}`, lp);
   if (date === getToday()) delete todayPings[member];
   if (albumCache && albumCache[date]) delete albumCache[date][member];
-  if (firebaseReady){ try { await deleteDoc(doc(db, 'pings', `${date}_${member}`)); } catch(e){ console.warn('삭제 실패', e); } }
+  if (firebaseReady){ try { await deleteDoc(doc(db, 'pings', `${date}_${member}`)); } catch(e){ console.warn('삭제 실패', e); noteAccessError(e); } }
   document.getElementById('dayOverlay').classList.remove('show');
   showToast('사진을 삭제했어요');
   if (currentScreen === 'album') renderAlbum();
@@ -3375,6 +3584,7 @@ window.deletePhoto = async function(date, member){
 // 내 사진 설명 수정 (본인 것만)
 window.editPhotoCaption = async function(date, member){
   if (member !== currentMember) return;
+  if (!(await ensureFamilyAccess())) return;
   const lp = loadLocal(`pings_${date}`, {});
   const cur = (lp[member] && lp[member].comment) || '';
   const next = await uiDialog({ message: '사진 설명(한 줄, 20자)을 수정하세요', input: true, defaultVal: cur });
@@ -3383,7 +3593,7 @@ window.editPhotoCaption = async function(date, member){
   if (lp[member]){ lp[member].comment = txt; saveLocal(`pings_${date}`, lp); }
   if (date === getToday() && todayPings[member]) todayPings[member].comment = txt;
   if (albumCache && albumCache[date] && albumCache[date][member]) albumCache[date][member].comment = txt;
-  if (firebaseReady){ try { await setDoc(doc(db, 'pings', `${date}_${member}`), { comment: txt }, { merge: true }); } catch(e){} }
+  if (firebaseReady){ try { await setDoc(doc(db, 'pings', `${date}_${member}`), { comment: txt }, { merge: true }); } catch(e){ noteAccessError(e); } }
   showToast('설명을 수정했어요');
   const dayData = (albumCache && albumCache[date]) ? albumCache[date] : loadLocal(`pings_${date}`, {});
   showDayDetail(date, dayData);
@@ -3853,7 +4063,7 @@ async function loadAllPhotos(){
         if (!map[date]) map[date] = {};
         map[date][member] = docu.data();
       });
-    } catch(e){ console.warn('앨범 조회 실패', e); }
+    } catch(e){ console.warn('앨범 조회 실패', e); noteAccessError(e); }
   }
   return map;
 }
@@ -4072,7 +4282,7 @@ async function persistFlags(withDubi, familyGathering){
   const lp = loadLocal(`pings_${today}`, {}); lp[currentMember] = p; saveLocal(`pings_${today}`, lp);
   if (firebaseReady){
     try { await setDoc(doc(db, 'pings', `${today}_${currentMember}`), { withDubi, familyGathering }, { merge: true }); }
-    catch(e){ console.warn('체크 저장 실패', e); }
+    catch(e){ console.warn('체크 저장 실패', e); noteAccessError(e); }
   }
   if (typeof albumCache !== 'undefined' && albumCache && albumCache[today] && albumCache[today][currentMember]){
     albumCache[today][currentMember].withDubi = withDubi;
@@ -4339,6 +4549,7 @@ async function init() {
       startListening();
       scheduleSurvivalTimer();
       setTimeout(() => { maybeShowCoach(); }, 1800); // 뚜비 코칭 팝업 (하루 1회)
+      afterMemberKnown();
     } else {
       showScreen('onboarding');
     }

@@ -35,6 +35,6 @@ test('메인 뚜비 스킨은 배포 때 교체된 파일을 새 주소로 불�
 });
 
 test('가족앱 배포 버전과 서비스워커 캐시 버전이 함께 올라간다', () => {
-  assert.match(html, /id="verStamp"[^>]*>v36</);
-  assert.match(serviceWorker, /CACHE_NAME = 'ping-v36'/);
+  assert.match(html, /id="verStamp"[^>]*>v37</);
+  assert.match(serviceWorker, /CACHE_NAME = 'ping-v37'/);
 });
